@@ -1,0 +1,189 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AnalysisStatus {
+  DRAFT
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+enum AnalysisMode {
+  INDIVIDUAL
+  COMPARISON
+  CONSOLIDATED
+}
+
+enum DocumentProcessingStatus {
+  UPLOADED
+  QUEUED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum FindingCategory {
+  FACT
+  INSIGHT
+  DISCREPANCY
+  RISK
+  ACTION_ITEM
+  OTHER
+}
+
+enum AnalysisResultType {
+  DOCUMENT_SUMMARY
+  COMPARISON
+  DISCREPANCY_REPORT
+  CONSOLIDATED_FINDINGS
+  CUSTOM
+}
+
+enum FindingSourceType {
+  DIRECT_QUOTE
+  EXTRACTED_FACT
+  SUPPORTING_CONTEXT
+}
+
+enum AnalysisRunStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+model Analysis {
+  id           String        @id @default(uuid()) @db.Uuid
+  title        String        @db.VarChar(200)
+  userPrompt   String        @db.Text
+  status       AnalysisStatus @default(DRAFT)
+  analysisMode AnalysisMode   @default(INDIVIDUAL)
+  documents    Document[]
+  findings     DocumentFinding[]
+  results      AnalysisResult[]
+  runs         AnalysisRun[]
+  createdAt    DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime      @updatedAt @db.Timestamptz(6)
+
+  @@index([status, createdAt])
+  @@index([analysisMode, createdAt])
+}
+
+model Document {
+  id               String                   @id @default(uuid()) @db.Uuid
+  analysisId       String                   @db.Uuid
+  analysis         Analysis                 @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  originalName     String                   @db.VarChar(255)
+  storedName       String                   @unique @db.VarChar(255)
+  mimeType         String                   @db.VarChar(255)
+  fileSize         BigInt
+  storagePath      String                   @unique @db.Text
+  processingStatus DocumentProcessingStatus @default(UPLOADED)
+  extractedText    String?                  @db.Text
+  pageCount        Int?
+  extractionError  String?                  @db.Text
+  chunks           DocumentChunk[]
+  findings         DocumentFinding[]        @relation("FindingPrimaryDocument")
+  findingSources   FindingSource[]
+  createdAt        DateTime                 @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime                 @updatedAt @db.Timestamptz(6)
+
+  // Composite keys let findings and sources enforce that their document belongs
+  // to the same analysis, even when writes bypass the application layer.
+  @@unique([analysisId, id])
+  @@index([analysisId, processingStatus, createdAt])
+}
+
+model DocumentChunk {
+  id            String          @id @default(uuid()) @db.Uuid
+  documentId    String          @db.Uuid
+  document      Document        @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  chunkIndex    Int
+  content       String          @db.Text
+  tokenEstimate Int
+  metadata      Json?           @db.JsonB
+  pageStart     Int?
+  pageEnd       Int?
+  findingSources FindingSource[]
+  createdAt     DateTime        @default(now()) @db.Timestamptz(6)
+
+  @@unique([documentId, chunkIndex])
+  @@unique([documentId, id])
+  @@index([documentId, createdAt])
+}
+
+model DocumentFinding {
+  id            String          @id @default(uuid()) @db.Uuid
+  analysisId    String          @db.Uuid
+  analysis      Analysis        @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  documentId    String          @db.Uuid
+  document      Document        @relation("FindingPrimaryDocument", fields: [analysisId, documentId], references: [analysisId, id], onDelete: Cascade)
+  category      FindingCategory
+  title         String          @db.VarChar(300)
+  description   String          @db.Text
+  extractedValue String?        @db.Text
+  confidence    Decimal?        @db.Decimal(5, 4)
+  evidence      Json?           @db.JsonB
+  sources       FindingSource[]
+  createdAt     DateTime        @default(now()) @db.Timestamptz(6)
+
+  @@unique([analysisId, id])
+  @@index([analysisId, category, createdAt])
+  @@index([documentId, createdAt])
+}
+
+model AnalysisResult {
+  id             String            @id @default(uuid()) @db.Uuid
+  analysisId     String            @db.Uuid
+  analysis       Analysis          @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  resultType     AnalysisResultType
+  structuredData Json              @db.JsonB
+  summary        String            @db.Text
+  createdAt      DateTime          @default(now()) @db.Timestamptz(6)
+
+  @@index([analysisId, resultType, createdAt])
+}
+
+model FindingSource {
+  id           String           @id @default(uuid()) @db.Uuid
+  analysisId   String           @db.Uuid
+  findingId    String           @db.Uuid
+  finding      DocumentFinding  @relation(fields: [analysisId, findingId], references: [analysisId, id], onDelete: Cascade)
+  documentId   String           @db.Uuid
+  document     Document         @relation(fields: [analysisId, documentId], references: [analysisId, id], onDelete: Cascade)
+  chunkId      String?          @db.Uuid
+  chunk        DocumentChunk?   @relation(fields: [documentId, chunkId], references: [documentId, id], onDelete: Cascade)
+  pageNumber   Int?
+  evidenceText String           @db.Text
+  sourceType   FindingSourceType
+  createdAt    DateTime         @default(now()) @db.Timestamptz(6)
+
+  @@index([findingId])
+  @@index([documentId, pageNumber])
+  @@index([chunkId])
+}
+
+model AnalysisRun {
+  id           String           @id @default(uuid()) @db.Uuid
+  analysisId   String           @db.Uuid
+  analysis     Analysis         @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  provider     String           @db.VarChar(100)
+  model        String?          @db.VarChar(150)
+  status       AnalysisRunStatus @default(QUEUED)
+  errorMessage String?          @db.Text
+  startedAt    DateTime?        @db.Timestamptz(6)
+  completedAt  DateTime?        @db.Timestamptz(6)
+  createdAt    DateTime         @default(now()) @db.Timestamptz(6)
+
+  @@index([analysisId, createdAt])
+  @@index([status, createdAt])
+}

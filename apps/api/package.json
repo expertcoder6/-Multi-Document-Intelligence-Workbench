@@ -1,0 +1,48 @@
+{
+  "name": "@workbench/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.verify.json",
+    "verify:rest": "tsx scripts/verify-rest-api.ts",
+    "test:processors": "tsx --test scripts/processors.test.ts",
+    "samples:create": "tsx scripts/create-synthetic-samples.ts",
+    "verify:processing": "tsx scripts/verify-processing.ts",
+    "db:generate": "prisma generate --schema prisma/schema.prisma",
+    "db:validate": "prisma validate --schema prisma/schema.prisma",
+    "db:migrate": "prisma migrate dev",
+    "db:migrate:deploy": "prisma migrate deploy",
+    "db:migrate:status": "prisma migrate status",
+    "db:seed": "prisma db seed",
+    "db:verify": "tsx prisma/verify-db.ts",
+    "db:studio": "prisma studio"
+  },
+  "dependencies": {
+    "@prisma/client": "6.2.1",
+    "@workbench/contracts": "0.1.0",
+    "cors": "2.8.5",
+    "csv-parse": "7.0.3",
+    "dotenv": "16.4.7",
+    "express": "^4.22.3",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "multer": "^2.5.0",
+    "pdfjs-dist": "6.5.438",
+    "pino": "9.6.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/cors": "2.8.17",
+    "@types/express": "5.0.0",
+    "@types/multer": "^2.3.0",
+    "@types/node": "22.10.5",
+    "prisma": "6.2.1",
+    "tsx": "4.19.2"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  }
+}

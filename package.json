@@ -1,0 +1,33 @@
+{
+  "name": "multi-document-intelligence-workbench",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "dev": "npm run dev --workspace @workbench/api",
+    "dev:web": "npm run dev --workspace @workbench/web",
+    "db:generate": "npm run db:generate --workspace @workbench/api",
+    "db:validate": "npm run db:validate --workspace @workbench/api",
+    "db:migrate": "npm run db:migrate --workspace @workbench/api",
+    "db:migrate:deploy": "npm run db:migrate:deploy --workspace @workbench/api",
+    "db:migrate:status": "npm run db:migrate:status --workspace @workbench/api",
+    "db:seed": "npm run db:seed --workspace @workbench/api",
+    "db:verify": "npm run db:verify --workspace @workbench/api",
+    "db:studio": "npm run db:studio --workspace @workbench/api",
+    "api:verify": "npm run verify:rest --workspace @workbench/api",
+    "api:test:processors": "npm run test:processors --workspace @workbench/api",
+    "api:verify:processing": "npm run verify:rest --workspace @workbench/api"
+  },
+  "engines": {
+    "node": ">=22.13",
+    "npm": ">=9"
+  },
+  "devDependencies": {
+    "typescript": "5.7.2"
+  }
+}
